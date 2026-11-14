@@ -16,8 +16,9 @@ Bindings for the niri-style window handling, plus the layout default:
 | `SUPER + H / J / K / L` | focus left / down / up / right (layout-aware, so it also works while a column is maximized) |
 | `SUPER + SHIFT + H / J / K / L` | move / swap the window — **works even in fake-fullscreen** |
 | `SUPER + -` / `SUPER + =` | narrow / widen the focused column by 10% — **persists across focus changes**, and shrinks straight out of fake-fullscreen |
+| `SUPER + SHIFT + R` | cycle the focused column and its right neighbor through `1/2:1/2`, `2/3:1/3`, and `1/3:2/3`; at the right edge, use the column to the left |
 | `SUPER + Shift + =` | widen (the `+` key) |
-| `SUPER + C` | center the focused column |
+| `SUPER + C` | toggle center-follow for the focused window |
 | `SUPER + F` | fake-fullscreen (maximized, stays in the layout) |
 | `SUPER + Alt + F` | true fullscreen |
 | `SUPER + Alt + L` | toggle the workspace between scrolling and dwindle |
