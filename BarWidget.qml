@@ -44,7 +44,7 @@ BarWidget {
     { keys: "SUPER + SHIFT + H / J / K / L", what: "Move the window — works in fake-fullscreen" },
     { keys: "SUPER + -  /  SUPER + =", what: "Narrow / widen the focused column" },
     { keys: "SUPER + SHIFT + R", what: "Auto-size this column with its neighbor (right, or left at the edge)" },
-    { keys: "SUPER + C", what: "Toggle center-follow for this window" },
+    { keys: "SUPER + C", what: "Center this column; press again to restore its previous position" },
     { keys: "SUPER + F", what: "Fake-fullscreen (stays in the layout)" },
     { keys: "SUPER + ALT + F", what: "Full screen" },
     { keys: "SUPER + ALT + L", what: "Toggle scrolling / dwindle" }

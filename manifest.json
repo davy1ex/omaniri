@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "io.github.davy1ex.omaniri",
   "name": "Omaniri",
-  "version": "0.3.1",
+  "version": "0.3.4",
   "author": "davy1ex",
   "license": "MIT",
-  "description": "Niri-style window management on top of Hyprland's scrolling layout: focus, move windows while they are fake-fullscreen, resize columns with SUPER+-/=, auto-size adjacent columns with SUPER+SHIFT+R, and center the focused column. Designed to complement the Omari plugin.",
+  "description": "Niri-style window management on top of Hyprland's scrolling layout: focus, move windows while they are fake-fullscreen, resize columns with SUPER+-/=, auto-size adjacent columns with SUPER+SHIFT+R, and toggle centered columns back to their previous position. Designed to complement the Omari plugin.",
   "kinds": [
     "bar-widget"
   ],

@@ -18,7 +18,7 @@ Bindings for the niri-style window handling, plus the layout default:
 | `SUPER + -` / `SUPER + =` | narrow / widen the focused column by 10% — **persists across focus changes**, and shrinks straight out of fake-fullscreen |
 | `SUPER + SHIFT + R` | cycle the focused column and its right neighbor through `1/2:1/2`, `2/3:1/3`, and `1/3:2/3`; at the right edge, use the column to the left |
 | `SUPER + Shift + =` | widen (the `+` key) |
-| `SUPER + C` | toggle center-follow for the focused window |
+| `SUPER + C` | center the focused column; press again to restore its previous position |
 | `SUPER + F` | fake-fullscreen (maximized, stays in the layout) |
 | `SUPER + Alt + F` | true fullscreen |
 | `SUPER + Alt + L` | toggle the workspace between scrolling and dwindle |
@@ -27,6 +27,15 @@ It also sets the **scrolling layout as the default** for workspaces without an
 explicit per-workspace rule, so a fresh install gets the niri-style layout
 without touching any other file. `SUPER + Alt + L` still flips an individual
 workspace back to dwindle and Omarchy remembers it.
+
+When center-follow is enabled, Omaniri centers the focused column and the other
+columns shift to either side. If that is the only column, Omaniri temporarily
+disables `fullscreen_on_one_column` so a lone column keeps its configured
+width. For the leftmost column, it temporarily sets `focus_fit_method` to `0`
+so Hyprland keeps the negative camera offset needed to center it. Disabling
+center-follow restores both previous settings and moves the viewport back to
+the column's saved screen position. Hyprland exposes these options globally, so
+other visible scrolling workspaces share the temporary settings.
 
 Click the bar icon to open a **popup** with the on/off switch, this key list,
 and a button to re-copy the config after an update. Right-click the icon flips

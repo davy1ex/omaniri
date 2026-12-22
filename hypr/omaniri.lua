@@ -270,7 +270,10 @@ o.bind("SUPER + SHIFT + R", "Auto-size adjacent columns", auto_size_adjacent_col
 -- Niri's Mod+C. Only the scrolling layout has a center concept, so stay silent
 -- elsewhere instead of raising "no such layoutmsg".
 local centered_windows = {}
+local centered_restore_positions = {}
 local original_follow_mouse = nil
+local original_fullscreen_on_one_column = nil
+local original_focus_fit_method = nil
 
 local function has_centered_windows()
   for _, centered in pairs(centered_windows) do
@@ -292,10 +295,81 @@ local function restore_follow_mouse_if_idle()
   end
 end
 
+-- Keep a centered single column at its configured width. Hyprland normally
+-- expands the only column to the full monitor, so disable that behavior only
+-- while center-follow is active for the lone column.
+--
+-- The first column needs one more adjustment: centerStrip() sets a negative
+-- camera offset so the column can sit in the middle, but the scrolling layout
+-- resets negative offsets unless focus_fit_method is 0. Temporarily enable
+-- that method for the centered left edge and restore the user's setting after.
+local function sync_centering_config(active)
+  local workspace = active and active.workspace
+  local column = active and active.layout and active.layout.column
+  local columns = workspace and workspace.tiled_layout == "scrolling" and scrolling_columns(workspace) or {}
+  local is_centered = active and active.address and centered_windows[active.address]
+    and workspace and workspace.tiled_layout == "scrolling"
+  local is_single_column = #columns == 1
+    or (#columns == 0 and workspace and workspace.windows == 1 and not active.floating)
+  local should_center_single = is_centered and is_single_column
+  local should_center_left_edge = is_centered and column and #columns > 1
+    and columns[1].index == column.index
+
+  if should_center_single then
+    if original_fullscreen_on_one_column == nil then
+      original_fullscreen_on_one_column = hl.get_config("scrolling.fullscreen_on_one_column")
+      if original_fullscreen_on_one_column == nil then
+        original_fullscreen_on_one_column = true
+      end
+    end
+
+    if original_fullscreen_on_one_column then
+      hl.config({ scrolling = { fullscreen_on_one_column = false } })
+      hl.exec_scheduled_prop_refresh_immediately()
+    end
+  elseif original_fullscreen_on_one_column ~= nil then
+    hl.config({ scrolling = { fullscreen_on_one_column = original_fullscreen_on_one_column } })
+    hl.exec_scheduled_prop_refresh_immediately()
+    original_fullscreen_on_one_column = nil
+  end
+
+  if should_center_left_edge then
+    if original_focus_fit_method == nil then
+      original_focus_fit_method = hl.get_config("scrolling.focus_fit_method")
+      if original_focus_fit_method == nil then
+        original_focus_fit_method = 1
+      end
+    end
+
+    if original_focus_fit_method ~= 0 then
+      hl.config({ scrolling = { focus_fit_method = 0 } })
+      hl.exec_scheduled_prop_refresh_immediately()
+    end
+  elseif original_focus_fit_method ~= nil then
+    hl.config({ scrolling = { focus_fit_method = original_focus_fit_method } })
+    hl.exec_scheduled_prop_refresh_immediately()
+    original_focus_fit_method = nil
+  end
+end
+
+local function sync_centering_config_soon()
+  hl.timer(function()
+    sync_centering_config(hl.get_active_window())
+  end, { timeout = 1, type = "oneshot" })
+end
+
 hl.on("hyprland.shutdown", function()
   if original_follow_mouse ~= nil then
     hl.config({ input = { follow_mouse = original_follow_mouse } })
     original_follow_mouse = nil
+  end
+  if original_fullscreen_on_one_column ~= nil then
+    hl.config({ scrolling = { fullscreen_on_one_column = original_fullscreen_on_one_column } })
+    original_fullscreen_on_one_column = nil
+  end
+  if original_focus_fit_method ~= nil then
+    hl.config({ scrolling = { focus_fit_method = original_focus_fit_method } })
+    original_focus_fit_method = nil
   end
 end)
 
@@ -311,7 +385,58 @@ local function set_centered_window(window_address, centered)
   else
     centered_windows[window_address] = nil
     restore_follow_mouse_if_idle()
+    sync_centering_config(hl.get_active_window())
   end
+end
+
+local function capture_center_position(window)
+  local at = window and window.at
+  if not at then
+    return nil
+  end
+
+  local direction = hl.get_config("scrolling.direction") or "right"
+  local vertical = direction == "up" or direction == "down"
+  local position = vertical and at.y or at.x
+  if type(position) ~= "number" then
+    return nil
+  end
+
+  return {
+    position = position,
+    vertical = vertical,
+    reversed = direction == "left" or direction == "up",
+    workspace = window.workspace and window.workspace.name,
+  }
+end
+
+local function restore_center_position(window, saved)
+  if not window or not saved or not window.workspace or window.workspace.tiled_layout ~= "scrolling"
+    or (saved.workspace and saved.workspace ~= window.workspace.name) then
+    return
+  end
+
+  local at = window.at
+  if not at then
+    return
+  end
+  local position = saved.vertical and at.y or at.x
+  if type(position) ~= "number" then
+    return
+  end
+
+  local delta = saved.position - position
+  if saved.reversed then
+    delta = -delta
+  end
+  if math.abs(delta) < 0.5 then
+    return
+  end
+
+  -- Scrolling's pixel move changes the camera offset; use the focused window's
+  -- screen position to undo exactly the shift caused by center().
+  hl.dispatch(hl.dsp.layout("move " .. tostring(delta)))
+  hl.dispatch(hl.dsp.focus({ window = window }))
 end
 
 local function center_window(window_address)
@@ -327,6 +452,7 @@ local function center_window(window_address)
     local active = hl.get_active_window()
     local workspace = active and active.workspace
     if active and active.address == window_address and workspace and workspace.tiled_layout == "scrolling" then
+      sync_centering_config(active)
       hl.dispatch(hl.dsp.layout("center"))
     end
   end, { timeout = 1, type = "oneshot" })
@@ -336,6 +462,8 @@ end
 -- window by click or key centers it again; other windows do not inherit the mode.
 local FOCUS_REASON_FFM = 1 -- Hyprland focus-follow-mouse.
 hl.on("window.active", function(window, focus_reason)
+  sync_centering_config(hl.get_active_window())
+
   if focus_reason == FOCUS_REASON_FFM then
     return
   end
@@ -351,8 +479,13 @@ hl.on("window.destroy", function(window)
   local window_address = window and window.address
   if window_address ~= nil and centered_windows[window_address] then
     set_centered_window(window_address, false)
+    centered_restore_positions[window_address] = nil
   end
+  sync_centering_config_soon()
 end)
+
+hl.on("window.open", sync_centering_config_soon)
+hl.on("window.move_to_workspace", sync_centering_config_soon)
 
 local function restore_after_bar_panel(layer)
   if not layer or layer.namespace ~= "omarchy-keyboard-panel" then
@@ -378,9 +511,14 @@ o.bind("SUPER + C", "Toggle center-follow for this window", function()
 
   if window_address ~= nil then
     if centered_windows[window_address] then
+      local saved_position = centered_restore_positions[window_address]
       set_centered_window(window_address, false)
+      centered_restore_positions[window_address] = nil
+      restore_center_position(hl.get_active_window(), saved_position)
     elseif workspace and workspace.tiled_layout == "scrolling" then
+      centered_restore_positions[window_address] = capture_center_position(window)
       set_centered_window(window_address, true)
+      sync_centering_config(window)
       hl.dispatch(hl.dsp.layout("center"))
     end
   end
