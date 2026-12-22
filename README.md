@@ -111,6 +111,10 @@ default toggle loader (`default.hypr.toggles`) sources on every reload, then
 runs `hyprctl reload`. Turning it off removes the file. No file under
 `~/.config/hypr` is edited.
 
+## Roadmap
+
+See [the roadmap](docs/ROADMAP.md) for planned workflow improvements.
+
 ## Credits
 
 Inspired by [Omari](https://github.com/chicreativetech/omari) (MIT) for the
